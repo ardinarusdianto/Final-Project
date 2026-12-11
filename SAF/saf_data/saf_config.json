@@ -1,0 +1,67 @@
+{
+  "hotspot": {
+    "ssid": "SAF",
+    "password": "SAFariii",
+    "gateway_ip": "192.168.137.1",
+    "subnet": "192.168.137.0/24"
+  },
+  "dns": {
+    "enabled": true,
+    "upstream": "1.1.1.1",
+    "safe_search": true,
+    "blocked_domains": [
+      "doubleclick.net",
+      "googlesyndication.com",
+      "pornhub.com",
+      "xvideos.com",
+      "gambling.com",
+      "tiktok.com",
+      "discord.com"
+    ]
+  },
+  "mac_control": {
+    "mode": "whitelist",
+    "whitelist": [
+      "f8:3d:c6:47:c4:56"
+    ],
+    "blacklist": []
+  },
+  "devices": {
+    "f8:3d:c6:47:c4:56": {
+      "mac": "f8:3d:c6:47:c4:56",
+      "ip": "192.168.137.38",
+      "hostname": "Hotspot-Device",
+      "alias": "",
+      "blocked": false,
+      "rate_limit_kbps": 0,
+      "last_seen": "10:50:56"
+    },
+    "04:f4:1c:f3:b6:c6": {
+      "mac": "04:f4:1c:f3:b6:c6",
+      "ip": "10.9.12.1",
+      "hostname": "Hotspot-Device",
+      "alias": "",
+      "blocked": true,
+      "rate_limit_kbps": 0,
+      "last_seen": "21:08:26"
+    },
+    "ea:c5:97:4f:5a:4d": {
+      "mac": "ea:c5:97:4f:5a:4d",
+      "ip": "192.168.137.226",
+      "hostname": "Hotspot-Device (90)",
+      "alias": "",
+      "blocked": false,
+      "rate_limit_kbps": 0,
+      "last_seen": "22:20:45"
+    },
+    "e6:e8:57:7a:0f:34": {
+      "mac": "e6:e8:57:7a:0f:34",
+      "ip": "192.168.137.175",
+      "hostname": "Hotspot-Device (175)",
+      "alias": "",
+      "blocked": false,
+      "rate_limit_kbps": 0,
+      "last_seen": "07:42:47"
+    }
+  }
+}

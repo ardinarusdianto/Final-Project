@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="w-full space-y-5">
+  <div class="bg-[#111827] border border-slate-800 rounded-lg p-4 flex items-center justify-between gap-3">
+    <div>
+      <h1 class="text-base font-bold text-white">MAC Address Access Control</h1>
+      <p class="text-xs text-slate-400">Kelola izin akses perangkat berdasarkan MAC address (Blacklist atau Whitelist) serta pantau perangkat terdeteksi.</p>
+    </div>
+    <button onclick="fetchSafState(true).then(loadMacPage)" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-semibold px-3 py-1.5 rounded">
+      Refresh Clients
+    </button>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+    <div class="xl:col-span-2 bg-[#111827] border border-slate-800 rounded-lg overflow-hidden">
+      <div class="bg-[#172544] text-sky-200 text-xs font-bold px-4 py-2.5 border-b border-slate-800 flex items-center justify-between gap-2">
+        <span>MAC Policy List</span>
+        <select id="macModeSelect" onchange="changeMacMode()" class="bg-slate-950 text-slate-100 border border-slate-700 rounded px-2.5 py-1 text-xs font-semibold">
+          <option value="blacklist">Blacklist Mode (Block Listed)</option>
+          <option value="whitelist">Whitelist Mode (Allow Only Listed)</option>
+        </select>
+      </div>
+      <div class="p-4 space-y-4">
+        <div class="flex gap-2">
+          <input id="macInput" type="text" placeholder="aa:bb:cc:dd:ee:ff" class="flex-1 bg-slate-950 border border-slate-700 text-slate-100 rounded px-3 py-2 text-sm font-mono focus:outline-none focus:border-sky-500" />
+          <button onclick="modifyMac('add')" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold px-4 py-2 rounded transition">
+            Add MAC
+          </button>
+        </div>
+        <div id="macListContainer" class="flex flex-wrap gap-2 min-h-[48px]"></div>
+      </div>
+    </div>
+
+    <div class="bg-[#111827] border border-slate-800 rounded-lg overflow-hidden">
+      <div class="bg-[#172544] text-sky-200 text-xs font-bold px-4 py-2.5 border-b border-slate-800">
+        Quick-Add Detected Clients
+      </div>
+      <div id="detectedMacList" class="p-4 space-y-2 text-xs max-h-72 overflow-y-auto"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadMacPage() {
+    const data = await fetchSafState(false);
+    if (!data) return;
+    document.getElementById("macModeSelect").value = data.mac_control.mode;
+    const list = data.mac_control[data.mac_control.mode] || [];
+    const container = document.getElementById("macListContainer");
+    container.innerHTML = list.length
+      ? list.map(mac => `
+          <span class="inline-flex items-center gap-2 bg-slate-900 border border-slate-700 px-3 py-1.5 rounded text-xs font-mono text-slate-200">
+            ${mac}
+            <button onclick="modifyMac('remove', '${mac}')" class="text-rose-400 hover:text-rose-300 font-bold">&times;</button>
+          </span>`).join("")
+      : `<span class="text-xs text-slate-500">Daftar MAC untuk mode ${data.mac_control.mode} masih kosong.</span>`;
+
+    const detContainer = document.getElementById("detectedMacList");
+    detContainer.innerHTML = data.devices.length
+      ? data.devices.map(d => `
+          <div class="flex items-center justify-between bg-slate-950 border border-slate-800 px-3 py-2 rounded">
+            <div>
+              <div class="font-semibold text-slate-200">${d.alias || d.hostname}</div>
+              <div class="font-mono text-[11px] text-slate-400">${d.mac} (${d.ip})</div>
+            </div>
+            <button onclick="modifyMac('add', '${d.mac}')" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 px-2.5 py-1 rounded text-[11px]">
+              + Add
+            </button>
+          </div>`).join("")
+      : `<div class="text-slate-500">Belum ada perangkat aktif terdeteksi.</div>`;
+  }
+
+  async function changeMacMode() {
+    const mode = document.getElementById("macModeSelect").value;
+    await fetch("/api/mac-control", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode })
+    });
+    fetchSafState(true).then(loadMacPage);
+  }
+
+  async function modifyMac(action, macOverride = null) {
+    const mode = document.getElementById("macModeSelect").value;
+    const mac = macOverride || document.getElementById("macInput").value;
+    if (!mac) return;
+    await fetch("/api/mac-control", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode, mac, action })
+    });
+    if (!macOverride) document.getElementById("macInput").value = "";
+    fetchSafState(true).then(loadMacPage);
+  }
+
+  loadMacPage();
+  setInterval(loadMacPage, 2500);
+</script>
+{% endblock %}

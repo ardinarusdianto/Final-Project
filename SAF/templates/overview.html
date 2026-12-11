@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="w-full space-y-5">
+  <div class="bg-[#111827] border border-slate-800 rounded-lg p-4 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h1 class="text-base font-bold text-white">Hotspot Overview</h1>
+      <p class="text-xs text-slate-400">Kontrol radio Windows Mobile Hotspot, trafik perangkat lain terhubung, dan moderasi DNS.</p>
+    </div>
+    <div class="flex flex-wrap gap-2 text-xs">
+      <a href="/traffic" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 font-medium">Traffic →</a>
+      <a href="/mac" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-medium">MAC Access →</a>
+      <a href="/content" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-medium">Content DNS →</a>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div class="bg-[#111827] border border-slate-800 rounded-lg p-4">
+      <div class="text-xs text-slate-400">Connected Other Devices</div>
+      <div id="kpiClients" class="text-2xl font-bold text-white mt-1">0</div>
+      <div id="kpiHotspotIf" class="text-[11px] text-slate-500 mt-1 font-mono">Scope: Other Devices Only</div>
+    </div>
+    <div class="bg-[#111827] border border-slate-800 rounded-lg p-4">
+      <div class="text-xs text-slate-400">Other Devices RX / TX</div>
+      <div id="kpiTraffic" class="text-xl font-bold text-sky-400 mt-1">0.00 MB / 0.00 MB</div>
+      <div id="kpiTcpMode" class="text-[11px] text-slate-500 mt-1 font-mono">TCP Autotuning: -</div>
+    </div>
+    <div class="bg-[#111827] border border-slate-800 rounded-lg p-4">
+      <div class="text-xs text-slate-400">DNS Queries Processed</div>
+      <div id="kpiDnsTotal" class="text-2xl font-bold text-indigo-400 mt-1">0</div>
+      <div id="kpiDnsUpstream" class="text-[11px] text-slate-500 mt-1 font-mono">Upstream: -</div>
+    </div>
+    <div class="bg-[#111827] border border-slate-800 rounded-lg p-4">
+      <div class="text-xs text-slate-400">Blocked DNS Requests</div>
+      <div id="kpiDnsBlocked" class="text-2xl font-bold text-rose-400 mt-1">0</div>
+      <div id="kpiMacMode" class="text-[11px] text-slate-500 mt-1 font-mono">MAC Mode: -</div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
+    <div class="xl:col-span-2 bg-[#111827] border border-slate-800 rounded-lg overflow-hidden">
+      <div class="bg-[#172544] text-sky-200 text-xs font-bold px-4 py-2.5 border-b border-slate-800">
+        Windows Mobile Hotspot Configuration
+      </div>
+      <div class="p-4 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Network SSID</label>
+            <input id="ssidInput" type="text" class="w-full bg-slate-950 border border-slate-700 text-slate-100 rounded px-3 py-2 text-sm focus:outline-none focus:border-sky-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">WPA2 Passphrase (min 8 chars)</label>
+            <input id="passInput" type="text" class="w-full bg-slate-950 border border-slate-700 text-slate-100 rounded px-3 py-2 text-sm focus:outline-none focus:border-sky-500" />
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <button onclick="toggleHotspot(true)" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded transition">
+            Start Hotspot
+          </button>
+          <button onclick="toggleHotspot(false)" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-4 py-2 rounded transition">
+            Stop Hotspot
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-[#111827] border border-slate-800 rounded-lg overflow-hidden">
+      <div class="bg-[#172544] text-sky-200 text-xs font-bold px-4 py-2.5 border-b border-slate-800">
+        Active System Rules
+      </div>
+      <div class="p-4 space-y-2.5 text-xs text-slate-300">
+        <div class="flex items-center justify-between py-1 border-b border-slate-800">
+          <span>Non-Domain QoS Registry</span>
+          <span class="font-mono text-emerald-400">NLA = 1</span>
+        </div>
+        <div class="flex items-center justify-between py-1 border-b border-slate-800">
+          <span>Firewall DNS &amp; Web</span>
+          <span class="font-mono text-sky-400">53 / 8080</span>
+        </div>
+        <div class="flex items-center justify-between py-1 border-b border-slate-800">
+          <span>Blocked Domains Count</span>
+          <span id="overviewBlockedCount" class="font-mono text-rose-400">0</span>
+        </div>
+        <div class="flex items-center justify-between py-1">
+          <span>Active Other Devices</span>
+          <span id="overviewDeviceCount" class="font-mono text-amber-300">0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let loaded = false;
+  async function loadOverview() {
+    const data = await fetchSafState(false);
+    if (!data) return;
+    document.getElementById("kpiClients").textContent = data.devices.length;
+    document.getElementById("kpiHotspotIf").textContent = `Clients Tracked: ${data.devices.length} (Laptop Excluded)`;
+    document.getElementById("kpiTraffic").textContent = `${formatMB(data.traffic.rx_bytes)} / ${formatMB(data.traffic.tx_bytes)}`;
+    document.getElementById("kpiTcpMode").textContent = `TCP Autotuning: ${data.traffic.tcp_autotuning || "normal"}`;
+    document.getElementById("kpiDnsTotal").textContent = data.dns.stats.total;
+    document.getElementById("kpiDnsBlocked").textContent = data.dns.stats.blocked;
+    document.getElementById("kpiDnsUpstream").textContent = `Upstream: ${data.dns.upstream}`;
+    document.getElementById("kpiMacMode").textContent = `MAC Mode: ${data.mac_control.mode}`;
+    document.getElementById("overviewBlockedCount").textContent = data.dns.blocked_domains.length;
+    document.getElementById("overviewDeviceCount").textContent = data.devices.length;
+    if (!loaded) {
+      document.getElementById("ssidInput").value = data.hotspot_config.ssid;
+      document.getElementById("passInput").value = data.hotspot_config.password;
+      loaded = true;
+    }
+  }
+  async function toggleHotspot(enable) {
+    const ssid = document.getElementById("ssidInput").value;
+    const password = document.getElementById("passInput").value;
+    const badge = document.getElementById("topHotspotStatus");
+    if (badge) {
+      badge.textContent = enable ? "Hotspot: Starting..." : "Hotspot: Stopping...";
+      badge.className = "px-2.5 py-1 rounded bg-slate-900 text-amber-300 border border-slate-700 font-mono";
+    }
+
+    const res = await fetch("/api/hotspot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enable, ssid, password })
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      alert(err.detail || "Gagal mengubah status hotspot");
+      await fetchSafState(true).then(loadOverview);
+      return;
+    }
+
+    for (let i = 0; i < 4; i++) {
+      await new Promise(r => setTimeout(r, 500));
+      const latest = await fetchSafState(true);
+      if (latest && latest.hotspot && latest.hotspot.active === Boolean(enable)) {
+        await loadOverview();
+        break;
+      }
+    }
+    await loadOverview();
+  }
+  loadOverview();
+  setInterval(loadOverview, 2000);
+</script>
+{% endblock %}
